@@ -1,0 +1,27 @@
+[
+  {
+    "client_id": "my-spa",
+    "name": "My SPA",
+    "public": true,
+    "redirect_uris": ["https://app.example.com/callback"],
+    "grant_types": ["authorization_code", "refresh_token"],
+    "scopes": ["openid", "profile", "email", "offline_access", "api.read"],
+    "require_pkce": true
+  },
+  {
+    "client_id": "orders-service",
+    "client_secret": "change-me",
+    "name": "Orders service",
+    "grant_types": [
+      "client_credentials",
+      "urn:ietf:params:oauth:grant-type:token-exchange",
+      "urn:ietf:params:oauth:grant-type:jwt-bearer"
+    ],
+    "scopes": ["api.read", "inventory.read"],
+    "token_exchange": {
+      "allowed_audiences": ["inventory-api"],
+      "allow_impersonation": false,
+      "allow_delegation": true
+    }
+  }
+]

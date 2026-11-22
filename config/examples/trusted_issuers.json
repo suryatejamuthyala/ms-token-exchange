@@ -1,0 +1,17 @@
+[
+  {
+    "issuer": "https://login.example-idp.com",
+    "jwks": {
+      "keys": [
+        {
+          "kty": "RSA",
+          "kid": "replace-me",
+          "use": "sig",
+          "alg": "RS256",
+          "n": "<base64url modulus>",
+          "e": "AQAB"
+        }
+      ]
+    }
+  }
+]

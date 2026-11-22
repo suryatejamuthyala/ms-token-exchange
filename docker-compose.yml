@@ -1,0 +1,16 @@
+services:
+  token-exchange:
+    build: .
+    image: ms-token-exchange:local
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: "4000"
+      ISSUER: "http://localhost:4000"
+      # Persist the signing key across restarts (generate with ./scripts/gen_key.sh)
+      # SIGNING_KEY_PATH: /keys/signing_key.pem
+      # CLIENTS_CONFIG_PATH: /config/clients.json
+      # TRUSTED_ISSUERS_PATH: /config/trusted_issuers.json
+    # volumes:
+    #   - ./priv/keys:/keys:ro
+    #   - ./config/examples:/config:ro

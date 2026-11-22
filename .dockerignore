@@ -1,0 +1,9 @@
+_build
+deps
+cover
+doc
+.git
+.github
+test
+priv/keys/*.pem
+*.md
