@@ -7,3 +7,4 @@ doc
 test
 priv/keys/*.pem
 *.md
+clients

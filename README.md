@@ -140,6 +140,7 @@ Security behaviour that's built in:
 │       ├── grants/             # one module per grant type
 │       └── web/                # router, authorize endpoint, HTML views
 ├── test/                       # ExUnit suites (115 tests)
+├── clients/python/             # Python client for agents (Strands, AgentCore)
 ├── scripts/
 │   ├── demo.sh                 # curl walkthrough of every flow
 │   └── gen_key.sh              # generate a persistent RSA signing key
@@ -582,6 +583,10 @@ the workload's SPIFFE ID is recorded in the issued token:
 A workload is never treated as a user, so On-Behalf-Of rejects tokens whose
 `sub` is a SPIFFE ID.
 
+**Python agents.** [`clients/python`](clients/python) wraps this exchange for
+agents written in Python, with an example for Strands Agents on Amazon Bedrock
+AgentCore. It talks to this server over HTTP only.
+
 Limits to know about:
 
 - Only JWT-SVIDs are supported. X.509-SVIDs need mutual TLS, which this server doesn't terminate.
@@ -771,6 +776,7 @@ and `claude/**`, on pull requests, and on manual dispatch.
 | Job | What it guarantees |
 |---|---|
 | **test** | Code is formatted, compiles with no warnings on two Elixir/OTP versions, every test passes and coverage stays at or above 70%. Deps and `_build` are cached by `mix.lock` hash. |
+| **python-client** | The Python client in `clients/python` passes lint and tests on two Python versions. |
 | **e2e** | The production Docker image builds, boots and passes the full `demo.sh` flow over real HTTP. |
 | **publish** | Runs only on pushes to `main`. Pushes `ghcr.io/<owner>/<repo>:latest` and `:sha-<short>` using the built-in `GITHUB_TOKEN` (no extra secrets needed). |
 
