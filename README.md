@@ -29,6 +29,7 @@ easy to read.
    - [Token exchange (RFC 8693)](#6-token-exchange-rfc-8693)
    - [JWT bearer & On-Behalf-Of](#7-jwt-bearer-rfc-7523--on-behalf-of)
    - [Introspection, revocation, userinfo](#8-introspection-revocation-userinfo)
+   - [SPIFFE workload identity](#9-spiffe-workload-identity)
 8. [Token format](#token-format)
 9. [Configuration](#configuration)
 10. [Testing](#testing)
@@ -62,6 +63,7 @@ easy to read.
 | Resource indicators / audience | RFC 8707 | `audience`, `resource` params |
 | Authorization response `iss` | RFC 9207 | added to every redirect |
 | Client auth | RFC 6749 §2.3 | `client_secret_basic`, `client_secret_post`, `none` |
+| SPIFFE client auth (JWT-SVID) | [draft-ietf-oauth-spiffe-client-auth](https://datatracker.ietf.org/doc/draft-ietf-oauth-spiffe-client-auth/) | `spiffe_jwt` |
 | Trusted external issuers | — | Accepts tokens from other IdPs as subject, actor or assertion |
 
 Security behaviour that's built in:
@@ -101,7 +103,7 @@ Security behaviour that's built in:
                                    Keys (RSA key in :persistent_term)   Clients / Users (config → :persistent_term)
 ```
 
-- **Supervision tree:** `TokenExchange.Application` loads keys, clients and users. It then starts `TokenExchange.Store`, which owns the ETS tables and sweeps expired entries every 30 s. Last it starts `Bandit`, unless `server: false` (as in tests).
+- **Supervision tree:** `TokenExchange.Application` loads keys, clients and users. It then starts `TokenExchange.Store`, which owns the ETS tables and sweeps expired entries every 30 s, and `TokenExchange.Spiffe.Bundles`, which keeps SPIFFE trust bundles fresh. Last it starts `Bandit`, unless `server: false` (as in tests).
 - **Grants** implement the `TokenExchange.Grants.Grant` behaviour (`grant_type/0` and `handle/2`). The dispatcher checks that the authenticated client may use the requested grant before calling the handler.
 - **Storage** is node-local ETS. That's fine for a single instance or for development. For multiple replicas, see [Extending](#extending).
 
@@ -115,7 +117,7 @@ Security behaviour that's built in:
 │   ├── config.exs              # defaults + demo clients/users
 │   ├── dev.exs / test.exs / prod.exs
 │   ├── runtime.exs             # environment variables (releases, Docker)
-│   └── examples/               # clients.json, trusted_issuers.json templates
+│   └── examples/               # clients, trusted_issuers, spiffe_trust_domains templates
 ├── lib/
 │   ├── token_exchange.ex
 │   └── token_exchange/
@@ -125,7 +127,8 @@ Security behaviour that's built in:
 │       ├── store.ex            # ETS storage + expiry sweeper
 │       ├── clients.ex          # client registry
 │       ├── users.ex            # demo user directory
-│       ├── client_auth.ex      # client_secret_basic / post / none
+│       ├── client_auth.ex      # client_secret_basic / post / spiffe_jwt / none
+│       ├── spiffe/             # SPIFFE IDs, trust bundles, JWT-SVID validation
 │       ├── pkce.ex             # RFC 7636
 │       ├── scope.ex            # scope parsing / down-scoping
 │       ├── tokens.ex           # JWT issue + verify, refresh tokens
@@ -136,7 +139,7 @@ Security behaviour that's built in:
 │       ├── grants.ex           # grant dispatcher
 │       ├── grants/             # one module per grant type
 │       └── web/                # router, authorize endpoint, HTML views
-├── test/                       # ExUnit suites (91 tests)
+├── test/                       # ExUnit suites (115 tests)
 ├── scripts/
 │   ├── demo.sh                 # curl walkthrough of every flow
 │   └── gen_key.sh              # generate a persistent RSA signing key
@@ -436,7 +439,7 @@ curl -s -u service-client:service-secret $BASE/oauth2/token \
 
 | Parameter | Supported values |
 |---|---|
-| `subject_token_type` / `actor_token_type` | `urn:ietf:params:oauth:token-type:access_token`, `…:jwt`, `…:id_token` |
+| `subject_token_type` / `actor_token_type` | `urn:ietf:params:oauth:token-type:access_token`, `…:jwt` (also for [JWT-SVIDs](#9-spiffe-workload-identity)), `…:id_token` |
 | `requested_token_type` | `…:access_token` (default; `token_type: Bearer`), `…:jwt` (`token_type: N_A`) |
 | `audience` / `resource` | Must be in the client's `token_exchange.allowed_audiences` |
 | `scope` | Must be a subset of the subject token's scope and the client's scopes (down-scoping) |
@@ -506,6 +509,84 @@ curl -s -H "Authorization: Bearer $AT" $BASE/userinfo | jq
 Revocation always returns `200` (RFC 7009 §2.2), and a client can only revoke
 tokens that were issued to it.
 
+### 9. SPIFFE workload identity
+
+A workload that has a [SPIFFE](https://spiffe.io) identity (from SPIRE, for
+example) can authenticate with its **JWT-SVID** instead of a `client_secret`.
+There is then no long-lived secret to distribute or rotate.
+
+```mermaid
+sequenceDiagram
+  participant W as Workload
+  participant SP as SPIRE agent
+  participant AS as ms-token-exchange
+  participant B as SPIFFE bundle endpoint
+  AS->>B: GET trust bundle (periodically)
+  W->>SP: fetch JWT-SVID (audience = ISSUER)
+  SP-->>W: JWT-SVID (sub = spiffe://example.org/ns/prod/sa/orders)
+  W->>AS: POST /oauth2/token client_assertion=JWT-SVID
+  AS->>AS: check signature with example.org's keys, aud, exp, registered spiffe_id
+  AS-->>W: access_token
+```
+
+**1. Trust a domain.** Point `SPIFFE_TRUST_DOMAINS_PATH` at a JSON file:
+
+```json
+[{ "trust_domain": "example.org", "bundle_endpoint": "https://spire.example.org/bundle" }]
+```
+
+Give each trust domain exactly one bundle source:
+
+| Field | Use |
+|---|---|
+| `bundle_endpoint` | An `https://` SPIFFE bundle endpoint (`https_web` profile). Its certificate must chain to a CA in the system trust store. |
+| `bundle_path` | A file, such as the output of `spire-server bundle show -format spiffe`. |
+| `bundle` | The bundle document, inline. |
+
+Endpoints and files are re-read at the bundle's `spiffe_refresh_hint` (clamped
+to 10 s–1 h), or every 5 minutes without one. If a refresh fails, the last good
+bundle stays in use and a warning is logged.
+
+**2. Register the client** with a `spiffe_id`. No `client_secret` is needed:
+
+```json
+{ "client_id": "inventory-service", "spiffe_id": "spiffe://example.org/ns/prod/sa/inventory",
+  "grant_types": ["client_credentials"], "scopes": ["api.read"] }
+```
+
+- A `spiffe_id` ending in `/*` accepts every workload below that path. Issued tokens then name only the client, not which workload called, so prefer exact IDs.
+- A client can have both a `spiffe_id` and a `client_secret` during a migration. Remove the secret when you're done, because it keeps working until then.
+
+**3. Authenticate.** The SVID's audience must be exactly this server's `ISSUER`:
+
+```bash
+SVID=$(spire-agent api fetch jwt -audience "$ISSUER" -output json | jq -r '.[0].svids[0].svid')
+
+curl -s $BASE/oauth2/token -d grant_type=client_credentials -d client_id=inventory-service \
+  -d client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-spiffe \
+  --data-urlencode client_assertion="$SVID" | jq
+```
+
+This works for every endpoint and grant that authenticates a client.
+`client_id` can be left out only when the client is registered with its SPIFFE
+ID as the `client_id`.
+
+**Token exchange.** A JWT-SVID is also accepted as `actor_token` or
+`subject_token`, with type `urn:ietf:params:oauth:token-type:jwt`. As an actor,
+the workload's SPIFFE ID is recorded in the issued token:
+
+```json
+{ "sub": "user-alice", "act": { "sub": "spiffe://example.org/ns/prod/sa/orders", "iss": "spiffe://example.org" } }
+```
+
+A workload is never treated as a user, so On-Behalf-Of rejects tokens whose
+`sub` is a SPIFFE ID.
+
+Limits to know about:
+
+- Only JWT-SVIDs are supported. X.509-SVIDs need mutual TLS, which this server doesn't terminate.
+- JWT-SVIDs are bearer tokens and can be replayed until they expire. Keep their TTL short and use TLS.
+
 ---
 
 ## Token format
@@ -551,6 +632,7 @@ Refresh tokens are opaque 256-bit random strings stored on the server.
 | `DEVICE_CODE_TTL` | `600` | Seconds |
 | `CLIENTS_CONFIG_PATH` | — | JSON file that **replaces** the demo clients |
 | `TRUSTED_ISSUERS_PATH` | — | JSON file listing external issuers and their JWKS |
+| `SPIFFE_TRUST_DOMAINS_PATH` | — | JSON file listing [SPIFFE trust domains](#9-spiffe-workload-identity) and their bundles |
 
 Other settings live in `config/config.exs`: `id_token_ttl`, `device_poll_interval`,
 `pkce_methods` (set `["S256"]` to forbid `plain`) and `cors_origins`.
@@ -625,6 +707,7 @@ opened. `config/test.exs` sets `server: false`. The suite covers:
 | `introspection_test.exs` | Introspection, revocation (access and refresh family), userinfo |
 | `discovery_test.exs` | Metadata, JWKS, CORS |
 | `store_test.exs` | Expiry sweep, family revocation |
+| `spiffe_test.exs` | JWT-SVID client auth, trust-domain isolation, wildcards, SVIDs in token exchange, bundle rotation |
 
 To test against a running server, use `./scripts/demo.sh [base_url]`.
 
@@ -794,4 +877,6 @@ public `https://` URL.
 | `invalid_target` | The requested `audience` isn't in the client's allowed audiences. |
 | OBO: `token audience does not include …` | Request the user token with `audience=<middle-tier client_id>`. |
 | Tokens stop verifying after restart | You're using the ephemeral key. Set `SIGNING_KEY_PATH`. |
+| `no trust bundle for SPIFFE trust domain …` | The trust domain isn't configured, or its bundle hasn't loaded yet. Look for `could not load SPIFFE bundle` in the logs. |
+| `JWT-SVID audience must be exactly …` | Request the SVID with `-audience` set to this server's `ISSUER`, and no other audience. |
 | `slow_down` during device polling | The device is polling faster than `interval`. Wait the returned interval, which grows by 5 s. |

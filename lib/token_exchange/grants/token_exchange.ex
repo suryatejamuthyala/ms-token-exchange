@@ -25,12 +25,13 @@ defmodule TokenExchange.Grants.TokenExchange do
       Requires `token_exchange.allow_delegation`.
 
   Subject/actor tokens may be issued by this server or by any configured
-  trusted issuer.
+  trusted issuer. With type `...:jwt` they may also be SPIFFE JWT-SVIDs from a
+  configured trust domain, so a workload can act with its SPIFFE identity.
   """
 
   @behaviour TokenExchange.Grants.Grant
 
-  alias TokenExchange.{OAuthError, Scope, Tokens}
+  alias TokenExchange.{OAuthError, Scope, Spiffe, Tokens}
 
   @prefix "urn:ietf:params:oauth:token-type:"
   @access_token @prefix <> "access_token"
@@ -97,11 +98,17 @@ defmodule TokenExchange.Grants.TokenExchange do
         {:error, OAuthError.invalid_request("unsupported #{name}_type #{type}")}
 
       true ->
-        case Tokens.verify_jwt(token) do
+        case verify(token, type) do
           {:ok, claims} -> {:ok, claims}
           {:error, reason} -> {:error, OAuthError.invalid_grant("#{name} is invalid: #{reason}")}
         end
     end
+  end
+
+  defp verify(token, type) do
+    if type == @jwt and Spiffe.JwtSvid.candidate?(token),
+      do: Spiffe.JwtSvid.verify(token),
+      else: Tokens.verify_jwt(token)
   end
 
   defp requested_type(nil), do: {:ok, @access_token}

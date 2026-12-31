@@ -24,6 +24,10 @@ config :token_exchange,
   # token exchange and as assertions in the JWT-bearer / on-behalf-of grants.
   # Each entry: %{issuer: "...", jwks: %{"keys" => [...]}} or %{issuer: "...", jwks_path: "..."}
   trusted_issuers: [],
+  # SPIFFE trust domains whose workloads may authenticate with a JWT-SVID.
+  # Each entry: %{trust_domain: "example.org", bundle_endpoint: "https://..."},
+  # or bundle_path: "/path/to/bundle.json", or bundle: %{"keys" => [...]}
+  spiffe_trust_domains: [],
   # Origins allowed to call the JSON endpoints from a browser ("*" = any).
   cors_origins: ["*"]
 

@@ -23,7 +23,7 @@ defmodule TokenExchange.MixProject do
 
   def application do
     [
-      extra_applications: [:logger, :crypto, :public_key],
+      extra_applications: [:logger, :crypto, :public_key, :inets, :ssl],
       mod: {TokenExchange.Application, []}
     ]
   end

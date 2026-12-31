@@ -72,6 +72,10 @@ defmodule TokenExchange.Grants.JwtBearer do
       {:error,
        OAuthError.invalid_grant("on_behalf_of requires a user token, not an app-only token")}
 
+  # A token whose subject is a SPIFFE ID represents a workload.
+  defp require_user(%{"sub" => "spiffe://" <> _}),
+    do: {:error, OAuthError.invalid_grant("a workload identity is not a user")}
+
   defp require_user(%{"sub" => sub}) when is_binary(sub), do: :ok
   defp require_user(_), do: {:error, OAuthError.invalid_grant("assertion has no sub claim")}
 
