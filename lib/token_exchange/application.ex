@@ -11,7 +11,7 @@ defmodule TokenExchange.Application do
     :ok = TokenExchange.Users.load!()
 
     children =
-      [TokenExchange.Store] ++
+      [TokenExchange.Store, TokenExchange.Spiffe.Bundles] ++
         if TokenExchange.Config.get(:server, true) do
           port = TokenExchange.Config.get(:port, 4000)
 

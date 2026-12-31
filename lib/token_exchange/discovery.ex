@@ -20,25 +20,20 @@ defmodule TokenExchange.Discovery do
       "grant_types_supported" => Grants.supported(),
       "subject_types_supported" => ["public"],
       "id_token_signing_alg_values_supported" => ["RS256"],
-      "token_endpoint_auth_methods_supported" => [
-        "client_secret_basic",
-        "client_secret_post",
-        "none"
-      ],
-      "introspection_endpoint_auth_methods_supported" => [
-        "client_secret_basic",
-        "client_secret_post"
-      ],
-      "revocation_endpoint_auth_methods_supported" => [
-        "client_secret_basic",
-        "client_secret_post"
-      ],
+      "token_endpoint_auth_methods_supported" => confidential_auth_methods() ++ ["none"],
+      "introspection_endpoint_auth_methods_supported" => confidential_auth_methods(),
+      "revocation_endpoint_auth_methods_supported" => confidential_auth_methods(),
       "code_challenge_methods_supported" => Config.pkce_methods(),
       "scopes_supported" => scopes_supported(),
       "claims_supported" =>
         ~w(sub iss aud exp iat auth_time nonce name preferred_username email email_verified act),
       "authorization_response_iss_parameter_supported" => true
     }
+  end
+
+  defp confidential_auth_methods do
+    spiffe = if Config.spiffe_trust_domains() == [], do: [], else: ["spiffe_jwt"]
+    ["client_secret_basic", "client_secret_post"] ++ spiffe
   end
 
   defp scopes_supported do

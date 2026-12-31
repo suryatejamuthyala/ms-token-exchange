@@ -183,6 +183,12 @@ defmodule TokenExchange.Tokens do
   def local?(%{"iss" => iss}), do: iss == Config.issuer()
   def local?(_), do: false
 
+  @doc "True if `iss` is this server or a configured trusted issuer."
+  def issuer_known?(%{"iss" => iss} = claims),
+    do: local?(claims) or Enum.any?(Config.trusted_issuers(), &(issuer_of(&1) == iss))
+
+  def issuer_known?(_), do: false
+
   defp peek_claims(token) do
     %JOSE.JWT{fields: fields} = JOSE.JWT.peek_payload(token)
     {:ok, fields}
@@ -236,7 +242,9 @@ defmodule TokenExchange.Tokens do
 
   @leeway 30
 
-  defp check_times(claims) do
+  @doc "Checks `exp` (required) and `nbf`, allowing #{@leeway} s of clock skew."
+  @spec check_times(claims()) :: :ok | {:error, String.t()}
+  def check_times(claims) do
     now = Store.now()
 
     cond do

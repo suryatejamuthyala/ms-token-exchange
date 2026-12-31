@@ -45,3 +45,9 @@ if trusted_path = System.get_env("TRUSTED_ISSUERS_PATH") do
 
   config :token_exchange, trusted_issuers: trusted
 end
+
+# Optional JSON file with SPIFFE trust domains whose JWT-SVIDs are accepted.
+if spiffe_path = System.get_env("SPIFFE_TRUST_DOMAINS_PATH") do
+  config :token_exchange,
+    spiffe_trust_domains: spiffe_path |> File.read!() |> Jason.decode!()
+end

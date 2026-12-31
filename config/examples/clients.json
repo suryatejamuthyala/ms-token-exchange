@@ -23,5 +23,12 @@
       "allow_impersonation": false,
       "allow_delegation": true
     }
+  },
+  {
+    "client_id": "inventory-service",
+    "spiffe_id": "spiffe://example.org/ns/prod/sa/inventory",
+    "name": "Inventory service (authenticates with a SPIFFE JWT-SVID)",
+    "grant_types": ["client_credentials"],
+    "scopes": ["api.read"]
   }
 ]

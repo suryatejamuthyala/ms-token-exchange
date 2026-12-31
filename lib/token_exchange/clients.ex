@@ -5,7 +5,9 @@ defmodule TokenExchange.Clients do
   Client fields:
 
     * `:client_id` (required)
-    * `:client_secret` – required unless `public: true`
+    * `:client_secret` – required unless `public: true` or `:spiffe_id` is set
+    * `:spiffe_id` – SPIFFE ID the client authenticates as with a JWT-SVID; may end
+      in `/*` to accept every workload below that path
     * `:public` – public clients (SPA, native, CLI) never authenticate with a secret
     * `:redirect_uris` – exact-match list for the authorization endpoint
     * `:grant_types` – grants this client may use
@@ -14,6 +16,8 @@ defmodule TokenExchange.Clients do
     * `:allowed_audiences` – optional allow-list for the `audience` parameter
     * `:token_exchange` – `%{allowed_audiences: [...], allow_impersonation: bool, allow_delegation: bool}`
   """
+
+  alias TokenExchange.Spiffe
 
   @term_key {__MODULE__, :clients}
 
@@ -32,12 +36,25 @@ defmodule TokenExchange.Clients do
 
     public = Map.get(client, :public, false)
 
-    if not public and not is_binary(Map.get(client, :client_secret)) do
-      raise ArgumentError, "confidential client #{client.client_id} needs a client_secret"
+    spiffe_id = Map.get(client, :spiffe_id)
+
+    if spiffe_id && public do
+      raise ArgumentError, "public client #{client.client_id} cannot have a spiffe_id"
+    end
+
+    if spiffe_id && not Spiffe.ID.valid_pattern?(spiffe_id) do
+      raise ArgumentError, "client #{client.client_id} has an invalid spiffe_id"
+    end
+
+    if not public and is_nil(spiffe_id) and not is_binary(Map.get(client, :client_secret)) do
+      raise ArgumentError,
+            "confidential client #{client.client_id} needs a client_secret or a spiffe_id"
     end
 
     client
     |> Map.put(:public, public)
+    |> Map.put_new(:client_secret, nil)
+    |> Map.put_new(:spiffe_id, nil)
     |> Map.put_new(:redirect_uris, [])
     |> Map.put_new(:grant_types, [])
     |> Map.put_new(:scopes, [])

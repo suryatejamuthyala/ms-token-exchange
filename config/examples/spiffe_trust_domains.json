@@ -1,0 +1,10 @@
+[
+  {
+    "trust_domain": "example.org",
+    "bundle_endpoint": "https://spire.example.org/bundle"
+  },
+  {
+    "trust_domain": "dev.example.org",
+    "bundle_path": "/config/dev-bundle.json"
+  }
+]
