@@ -1,4 +1,4 @@
-# ms-token-exchange
+# Multi Agent Token Exchange
 
 An **OAuth 2.0 / OpenID Connect authorization server written in Elixir**. It
 issues, refreshes, exchanges, introspects and revokes tokens. It covers every
