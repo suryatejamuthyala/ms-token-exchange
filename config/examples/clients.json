@@ -21,7 +21,9 @@
     "token_exchange": {
       "allowed_audiences": ["inventory-api"],
       "allow_impersonation": false,
-      "allow_delegation": true
+      "allow_delegation": true,
+      "require_own_actor": true,
+      "require_subject_audience": true
     }
   },
   {

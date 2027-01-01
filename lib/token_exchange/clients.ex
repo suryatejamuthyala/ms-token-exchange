@@ -14,7 +14,9 @@ defmodule TokenExchange.Clients do
     * `:scopes` – scopes this client may request
     * `:require_pkce` – force PKCE (always enforced for public clients)
     * `:allowed_audiences` – optional allow-list for the `audience` parameter
-    * `:token_exchange` – `%{allowed_audiences: [...], allow_impersonation: bool, allow_delegation: bool}`
+    * `:token_exchange` – exchange policy: `:allowed_audiences` (list) and the booleans
+      `:allow_impersonation`, `:allow_delegation`, `:require_own_actor` and
+      `:require_subject_audience`. See `TokenExchange.Grants.TokenExchange`.
   """
 
   alias TokenExchange.Spiffe
@@ -60,9 +62,19 @@ defmodule TokenExchange.Clients do
     |> Map.put_new(:scopes, [])
     |> Map.put_new(:allowed_audiences, nil)
     |> Map.update(:require_pkce, public, &(&1 || public))
-    |> Map.update(:token_exchange, %{}, fn te ->
-      Map.new(te || %{}, fn {k, v} -> {to_atom(k), v} end)
-    end)
+    |> Map.update(:token_exchange, %{}, &exchange_policy!(&1, client.client_id))
+  end
+
+  # A mistyped value must not silently leave a restriction off.
+  defp exchange_policy!(policy, client_id) do
+    policy = Map.new(policy || %{}, fn {k, v} -> {to_atom(k), v} end)
+
+    for key <- [:require_own_actor, :require_subject_audience],
+        not is_boolean(Map.get(policy, key, false)) do
+      raise ArgumentError, "client #{client_id}: token_exchange.#{key} must be true or false"
+    end
+
+    policy
   end
 
   defp to_atom(k) when is_atom(k), do: k

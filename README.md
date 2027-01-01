@@ -44,6 +44,7 @@ easy to read.
 13. [Production checklist](#production-checklist)
 14. [Extending](#extending)
 15. [Troubleshooting](#troubleshooting)
+16. [License](#license)
 
 ---
 
@@ -145,7 +146,7 @@ Security behaviour that's built in:
 │       ├── grants.ex           # grant dispatcher
 │       ├── grants/             # one module per grant type
 │       └── web/                # router, authorize endpoint, HTML views
-├── test/                       # ExUnit suites (115 tests)
+├── test/                       # ExUnit suites (122 tests)
 ├── clients/python/             # Python client for agents (Strands, AgentCore)
 ├── scripts/
 │   ├── demo.sh                 # curl walkthrough of every flow
@@ -456,10 +457,24 @@ Policy is configured per client in `token_exchange`:
 ```elixir
 token_exchange: %{
   allowed_audiences: ["downstream-api", "orders-api"],
-  allow_impersonation: true,   # exchanges without actor_token
-  allow_delegation: true       # exchanges with actor_token
+  allow_impersonation: true,       # exchanges without actor_token
+  allow_delegation: true,          # exchanges with actor_token
+  require_own_actor: true,         # default false
+  require_subject_audience: true   # default false
 }
 ```
+
+The last two bind the tokens to the client that sends them. They are off by
+default so that existing clients keep working. **Turn both on for new clients,
+and for every AI agent:**
+
+| Setting | What it requires | What it stops |
+|---|---|---|
+| `require_own_actor` | `actor_token` is the client's own: the JWT-SVID of the workload that logged in, or an access token from its own `client_credentials` request | Naming another agent as the actor with a token taken from it |
+| `require_subject_audience` | The `aud` of `subject_token` includes the client's `client_id` (a JWT-SVID must be the client's own) | Exchanging a user token that was meant for another service |
+
+With `require_subject_audience`, the caller has to request the user's token for
+this client, for example with `audience=planner-agent`.
 
 Additional rules:
 
@@ -663,7 +678,7 @@ The JSON schema matches the Elixir maps in `config/config.exs`. See
   "scopes": ["api.read"],
   "require_pkce": false,
   "allowed_audiences": null,
-  "token_exchange": { "allowed_audiences": ["inventory-api"], "allow_impersonation": false, "allow_delegation": true }
+  "token_exchange": { "allowed_audiences": ["inventory-api"], "allow_impersonation": false, "allow_delegation": true, "require_own_actor": true, "require_subject_audience": true }
 }
 ```
 
@@ -718,7 +733,7 @@ opened. `config/test.exs` sets `server: false`. The suite covers:
 | `introspection_test.exs` | Introspection, revocation (access and refresh family), userinfo |
 | `discovery_test.exs` | Metadata, JWKS, CORS |
 | `store_test.exs` | Expiry sweep, family revocation |
-| `spiffe_test.exs` | JWT-SVID client auth, trust-domain isolation, wildcards, SVIDs in token exchange, bundle rotation |
+| `spiffe_test.exs` | JWT-SVID client auth, trust-domain isolation, wildcards, SVIDs in token exchange, binding tokens to the client, bundle rotation |
 
 To test against a running server, use `./scripts/demo.sh [base_url]`.
 
@@ -856,6 +871,7 @@ public `https://` URL.
 - [ ] Set `SIGNING_KEY_PATH` to a key held in a secret store. Never rely on the ephemeral key.
 - [ ] Set `ISSUER` to the public HTTPS URL, and serve only over TLS.
 - [ ] Replace the demo clients (`CLIENTS_CONFIG_PATH`) and use long random secrets.
+- [ ] Turn on `require_own_actor` and `require_subject_audience` for clients that use token exchange.
 - [ ] Replace `TokenExchange.Users` with your real identity store (see below).
 - [ ] Set `pkce_methods: ["S256"]` and remove the `password` grant unless you need it.
 - [ ] Restrict `cors_origins` to your SPA origins.
@@ -889,6 +905,14 @@ public `https://` URL.
 | `invalid_target` | The requested `audience` isn't in the client's allowed audiences. |
 | OBO: `token audience does not include …` | Request the user token with `audience=<middle-tier client_id>`. |
 | Tokens stop verifying after restart | You're using the ephemeral key. Set `SIGNING_KEY_PATH`. |
+| `actor_token does not belong to the authenticated client` | The client has `require_own_actor`. Send its own JWT-SVID or `client_credentials` token as the actor. |
+| `subject_token was not issued for this client` | The client has `require_subject_audience`. Request the subject token with `audience` set to this `client_id`. |
 | `no trust bundle for SPIFFE trust domain …` | The trust domain isn't configured, or its bundle hasn't loaded yet. Look for `could not load SPIFFE bundle` in the logs. |
 | `JWT-SVID audience must be exactly …` | Request the SVID with `-audience` set to this server's `ISSUER`, and no other audience. |
 | `slow_down` during device polling | The device is polling faster than `interval`. Wait the returned interval, which grows by 5 s. |
+
+---
+
+## License
+
+[MIT](LICENSE)

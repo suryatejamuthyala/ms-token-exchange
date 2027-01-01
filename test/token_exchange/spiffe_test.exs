@@ -321,6 +321,157 @@ defmodule TokenExchange.SpiffeTest do
     end
   end
 
+  describe "binding tokens to the client" do
+    defp strict(id, spiffe_id, extra \\ %{}) do
+      policy = %{
+        allow_impersonation: true,
+        allow_delegation: true,
+        require_own_actor: true,
+        require_subject_audience: true
+      }
+
+      id |> service(spiffe_id) |> Map.merge(extra) |> Map.put(:token_exchange, policy)
+    end
+
+    setup do
+      put_config(
+        :clients,
+        Application.get_env(:token_exchange, :clients) ++
+          [
+            strict("strict", "spiffe://example.org/strict", %{client_secret: "s3"}),
+            strict("fleet", "spiffe://example.org/fleet/*"),
+            strict("secret-only", nil, %{client_secret: "s3"})
+          ]
+      )
+
+      Clients.load!()
+    end
+
+    defp as(jwk, client, path, params) do
+      %{"client_id" => client, "grant_type" => @exchange, "subject_token_type" => @at}
+      |> Map.merge(params)
+      |> then(&authenticate(svid(jwk, %{"sub" => "spiffe://example.org/" <> path}), &1))
+    end
+
+    defp user_for(audience), do: user_token(audience: audience)["access_token"]
+
+    defp own_token(id) do
+      params = %{"grant_type" => "client_credentials"}
+      {200, body} = token(params, basic(id, "s3"))
+      body["access_token"]
+    end
+
+    test "the actor must be the workload that logged in", %{jwk: jwk} do
+      actor = &svid(jwk, %{"sub" => "spiffe://example.org/" <> &1})
+
+      exchange = fn client, path, actor_path ->
+        as(jwk, client, path, %{
+          "subject_token" => user_for(client),
+          "actor_token" => actor.(actor_path),
+          "actor_token_type" => @jwt
+        })
+      end
+
+      assert {200, body} = exchange.("strict", "strict", "strict")
+      assert claims(body["access_token"])["act"]["sub"] == "spiffe://example.org/strict"
+      assert {200, _} = exchange.("fleet", "fleet/a", "fleet/a")
+
+      for {client, path, other} <- [
+            {"strict", "strict", "ns/prod/sa/orders"},
+            # Same client and a matching wildcard, but another workload.
+            {"fleet", "fleet/a", "fleet/b"}
+          ] do
+        assert {400, %{"error" => "invalid_grant", "error_description" => d}} =
+                 exchange.(client, path, other)
+
+        assert d =~ "does not belong"
+      end
+    end
+
+    test "a client that logs in with a secret can use its own SVID or token", %{jwk: jwk} do
+      exchange = fn id, actor, type ->
+        token(
+          %{
+            "grant_type" => @exchange,
+            "subject_token" => user_for(id),
+            "subject_token_type" => @at,
+            "actor_token" => actor,
+            "actor_token_type" => type
+          },
+          basic(id, "s3")
+        )
+      end
+
+      own_svid = svid(jwk, %{"sub" => "spiffe://example.org/strict"})
+      assert {200, _} = exchange.("strict", own_svid, @jwt)
+      assert {200, _} = exchange.("strict", own_token("strict"), @at)
+      assert {200, _} = exchange.("secret-only", own_token("secret-only"), @at)
+
+      for {actor, type} <- [
+            {own_svid, @jwt},
+            {own_token("strict"), @at},
+            {service_token(), @at},
+            {user_for("secret-only"), @at}
+          ] do
+        assert {400, %{"error" => "invalid_grant"}} = exchange.("secret-only", actor, type)
+      end
+    end
+
+    test "an exchanged token does not count as the client's own", %{jwk: jwk} do
+      # Issued to `strict`, but about Alice.
+      {200, body} = as(jwk, "strict", "strict", %{"subject_token" => user_for("strict")})
+
+      assert {400, %{"error_description" => d}} =
+               as(jwk, "strict", "strict", %{
+                 "subject_token" => user_for("strict"),
+                 "actor_token" => body["access_token"],
+                 "actor_token_type" => @at
+               })
+
+      assert d =~ "does not belong"
+    end
+
+    test "the subject token must be addressed to the client", %{jwk: jwk} do
+      assert {200, _} = as(jwk, "strict", "strict", %{"subject_token" => user_for("strict")})
+
+      for audience <- ["orders", nil] do
+        assert {400, %{"error" => "invalid_grant", "error_description" => d}} =
+                 as(jwk, "strict", "strict", %{"subject_token" => user_for(audience)})
+
+        assert d =~ "not issued for this client"
+      end
+    end
+
+    test "an SVID as subject must be the client's own", %{jwk: jwk} do
+      exchange = fn path ->
+        as(jwk, "strict", "strict", %{
+          "subject_token" => svid(jwk, %{"sub" => "spiffe://example.org/" <> path}),
+          "subject_token_type" => @jwt
+        })
+      end
+
+      assert {200, _} = exchange.("strict")
+      assert {400, %{"error" => "invalid_grant"}} = exchange.("self")
+    end
+
+    test "both checks are off unless configured", %{jwk: jwk} do
+      assert {200, _} =
+               as(jwk, "orders", "ns/prod/sa/orders", %{
+                 "subject_token" => user_for("someone-else"),
+                 "actor_token" => svid(jwk, %{"sub" => "spiffe://example.org/other"}),
+                 "actor_token_type" => @jwt
+               })
+    end
+
+    test "a value that is not a boolean stops the boot" do
+      for key <- ["require_own_actor", "require_subject_audience"], value <- ["true", 1, nil] do
+        client = Map.put(service("a", @orders), :token_exchange, %{key => value})
+        put_config(:clients, [client])
+        assert_raise ArgumentError, ~r/must be true or false/, fn -> Clients.load!() end
+      end
+    end
+  end
+
   describe "bundles" do
     @tag :tmp_dir
     test "a bundle file picks up rotated keys and survives a bad refresh", %{tmp_dir: dir} do
