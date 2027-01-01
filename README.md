@@ -10,6 +10,12 @@ It is built on [Plug](https://hexdocs.pm/plug) +
 JWTs. It doesn't use Phoenix or a database, so it's small, fast to boot and
 easy to read.
 
+> **Featured article:** [Your AI agents need their own identity: SPIFFE and OAuth in practice](https://medium.com/@suryatejamuthyala/your-ai-agents-need-their-own-identity-spiffe-and-oauth-in-practice-3e8e7385f2a2)
+>
+> How to authenticate AI agents without API keys, and how to prove which agent
+> acted for which user. It runs this server with two agents, then shows the same
+> flow on Amazon Bedrock AgentCore.
+
 ---
 
 ## Table of contents
