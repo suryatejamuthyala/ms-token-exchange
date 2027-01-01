@@ -304,7 +304,7 @@ All examples assume `BASE=http://localhost:4000`.
 sequenceDiagram
   participant App as SPA / native app
   participant AS as ms-token-exchange
-  App->>App: verifier = random(43..128) ; challenge = b64url(sha256(verifier))
+  App->>App: verifier = random(43..128), challenge = b64url(sha256(verifier))
   App->>AS: GET /oauth2/authorize?response_type=code&client_id&redirect_uri&scope&state&code_challenge&code_challenge_method=S256
   AS->>App: login + consent page
   App->>AS: POST /oauth2/authorize (username, password, action=approve)
