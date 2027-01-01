@@ -48,6 +48,7 @@ defmodule TokenExchange.Grants.JwtBearer do
   defp on_behalf_of(params, client) do
     with {:ok, claims} <- verify(params["assertion"], audience: client.client_id),
          :ok <- require_user(claims),
+         :ok <- require_present_user(claims),
          {:ok, scopes} <- Scope.resolve(params["scope"], client.scopes, []),
          {:ok, aud} <- Grants.resolve_audience(params, client, client.client_id) do
       act = %{"sub" => client.client_id}
@@ -66,6 +67,17 @@ defmodule TokenExchange.Grants.JwtBearer do
       {:ok, Tokens.token_response(attrs, refresh: refresh)}
     end
   end
+
+  # On-behalf-of can widen scopes and issue refresh tokens, which would outlive
+  # the limits that the user agreed to. Token exchange keeps them.
+  defp require_present_user(%{"consent_id" => _}),
+    do:
+      {:error,
+       OAuthError.invalid_grant(
+         "tokens from a standing consent can only be used in token exchange"
+       )}
+
+  defp require_present_user(_), do: :ok
 
   defp require_user(%{"sub" => sub, "client_id" => sub}),
     do:

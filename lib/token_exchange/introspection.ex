@@ -24,7 +24,7 @@ defmodule TokenExchange.Introspection do
     case Tokens.verify_jwt(token, allow_external: false) do
       {:ok, claims} ->
         claims
-        |> Map.take(~w(scope client_id sub aud iss exp iat nbf jti act))
+        |> Map.take(~w(scope client_id sub aud iss exp iat nbf jti act consent_id))
         |> Map.merge(%{"active" => true, "token_type" => "Bearer"})
 
       {:error, _} ->

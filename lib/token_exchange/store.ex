@@ -6,6 +6,7 @@ defmodule TokenExchange.Store do
     * refresh tokens (grouped into rotation *families*)
     * device authorization requests (by device_code and user_code)
     * revoked access-token `jti`s (deny-list until their `exp`)
+    * short sign-in sessions for the `/consents` page
 
   The GenServer owns the tables and periodically purges expired entries.
   Tables are `:public` so reads/writes happen in the caller's process.
@@ -16,7 +17,7 @@ defmodule TokenExchange.Store do
 
   use GenServer
 
-  @tables [:te_codes, :te_refresh, :te_device, :te_user_codes, :te_revoked]
+  @tables [:te_codes, :te_refresh, :te_device, :te_user_codes, :te_revoked, :te_sessions]
   @sweep_ms 30_000
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
@@ -104,6 +105,11 @@ defmodule TokenExchange.Store do
 
   def revoke_jti(jti, exp), do: insert(:te_revoked, jti, %{expires_at: exp})
   def revoked_jti?(jti), do: match?({:ok, _}, lookup(:te_revoked, jti))
+
+  # -- /consents sessions ----------------------------------------------------
+
+  def put_session(token, record), do: insert(:te_sessions, token, record)
+  def get_session(token), do: lookup(:te_sessions, token)
 
   # -- internals -------------------------------------------------------------
 

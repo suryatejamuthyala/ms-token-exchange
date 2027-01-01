@@ -16,6 +16,11 @@ defmodule TokenExchange.Web.Router do
   | POST   | /device                                   | approve / deny a device         |
   | POST   | /oauth2/introspect                        | RFC 7662                        |
   | POST   | /oauth2/revoke                            | RFC 7009                        |
+  | POST   | /oauth2/consent_request                   | agent asks for standing consent |
+  | GET    | /consent/:id                              | answer one consent request      |
+  | POST   | /consent/:id                              | approve / deny it               |
+  | GET    | /consents                                 | sign in to see active consents  |
+  | POST   | /consents                                 | list / revoke consents          |
   | GET    | /userinfo                                 | OIDC userinfo                   |
   """
 
@@ -26,6 +31,7 @@ defmodule TokenExchange.Web.Router do
 
   alias TokenExchange.{
     ClientAuth,
+    Consents,
     Device,
     Discovery,
     Grants,
@@ -36,7 +42,7 @@ defmodule TokenExchange.Web.Router do
     Users
   }
 
-  alias TokenExchange.Web.{Authorize, HTML}
+  alias TokenExchange.Web.{Authorize, Consent, HTML}
 
   plug(Plug.RequestId)
   plug(Plug.Logger)
@@ -113,6 +119,22 @@ defmodule TokenExchange.Web.Router do
         html(conn, 401, HTML.device_form(p["user_code"], "Invalid username or password"))
     end
   end
+
+  # -- standing consent ------------------------------------------------------
+
+  post "/oauth2/consent_request" do
+    with {:ok, client} <- ClientAuth.authenticate(conn, conn.body_params),
+         {:ok, response} <- Consents.request(conn.body_params, client) do
+      token_json(conn, 200, response)
+    else
+      {:error, %OAuthError{} = e} -> oauth_error(conn, e)
+    end
+  end
+
+  get("/consent/:id", do: Consent.show(conn, id))
+  post("/consent/:id", do: Consent.submit(conn, id))
+  get("/consents", do: Consent.index(conn))
+  post("/consents", do: Consent.manage(conn))
 
   # -- introspection / revocation --------------------------------------------
 

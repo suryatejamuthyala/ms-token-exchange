@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 917" width="1200" height="917" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif">
+<title>Standing consent for a scheduled agent</title>
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0L10,4L0,8z" fill="#52606d"/></marker></defs>
+<rect width="1200" height="917" rx="14" fill="#ffffff"/>
+<line x1="150" y1="106" x2="150" y2="893" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="450" y1="106" x2="450" y2="893" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="750" y1="106" x2="750" y2="893" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="1050" y1="106" x2="1050" y2="893" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="15" y="26" width="270" height="80" rx="12" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="2.5"/>
+<text x="150" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">User</text>
+<text x="150" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">approves once</text>
+<rect x="315" y="26" width="270" height="80" rx="12" fill="#e6f4f1" stroke="#2c7a7b" stroke-width="2.5"/>
+<text x="450" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">Scheduled agent</text>
+<text x="450" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">holds no secret</text>
+<rect x="615" y="26" width="270" height="80" rx="12" fill="#fff7e6" stroke="#c27803" stroke-width="2.5"/>
+<text x="750" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">ms-token-exchange</text>
+<text x="750" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">authorization server</text>
+<rect x="915" y="26" width="270" height="80" rx="12" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="2.5"/>
+<text x="1050" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">APIs</text>
+<text x="1050" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">calendar, mail</text>
+<rect x="466.0" y="157" width="268" height="80" fill="#ffffff"/>
+<circle cx="492.5" cy="174" r="15" fill="#1f2933"/>
+<text x="492.5" y="180" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">1</text>
+<text x="600.0" y="181" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Ask for consent</text>
+<text x="600.0" y="207" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">purpose, scopes,</text>
+<text x="600.0" y="232" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">APIs, number of days</text>
+<line x1="450" y1="245" x2="747" y2="245" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="166.0" y="272" width="268" height="55" fill="#ffffff"/>
+<circle cx="203.10000000000002" cy="289" r="15" fill="#1f2933"/>
+<text x="203.10000000000002" y="295" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">2</text>
+<text x="300.0" y="296" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Approval link</text>
+<text x="300.0" y="322" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">valid for 10 minutes</text>
+<line x1="450" y1="335" x2="153" y2="335" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<rect x="289.0" y="367" width="322" height="55" fill="#ffffff"/>
+<circle cx="331.9" cy="384" r="15" fill="#1f2933"/>
+<text x="331.9" y="390" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">3</text>
+<text x="450.0" y="391" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Sign in and allow</text>
+<text x="450.0" y="417" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">can be revoked at any time</text>
+<line x1="150" y1="430" x2="747" y2="430" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="170.0" y="452" width="560" height="90" rx="10" fill="#e6f4f1" stroke="#2c7a7b" stroke-width="2"/>
+<circle cx="200.0" cy="480" r="15" fill="#1f2933"/>
+<text x="200.0" y="486" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">4</text>
+<text x="228.0" y="487" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="start">Every morning a schedule starts the agent</text>
+<text x="228.0" y="516" font-size="18" fill="#52606d" font-weight="normal" text-anchor="start">the user is not there</text>
+<rect x="456.0" y="569" width="288" height="80" fill="#ffffff"/>
+<circle cx="476.6" cy="586" r="15" fill="#1f2933"/>
+<text x="476.6" y="592" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">5</text>
+<text x="600.0" y="593" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">POST /oauth2/token</text>
+<text x="600.0" y="619" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">consent ID</text>
+<text x="600.0" y="644" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">+ the agent's JWT-SVID</text>
+<line x1="450" y1="657" x2="747" y2="657" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="456.0" y="684" width="288" height="80" fill="#ffffff"/>
+<circle cx="481.9" cy="701" r="15" fill="#1f2933"/>
+<text x="481.9" y="707" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">6</text>
+<text x="600.0" y="708" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Token for one API</text>
+<text x="600.0" y="734" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">sub = user, act = agent</text>
+<text x="600.0" y="759" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">15 minutes at most</text>
+<line x1="750" y1="772" x2="453" y2="772" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<rect x="521.2" y="804" width="457.59999999999997" height="55" fill="#ffffff"/>
+<circle cx="547.1" cy="821" r="15" fill="#1f2933"/>
+<text x="547.1" y="827" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">7</text>
+<text x="750.0" y="828" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Read the calendar, email the user</text>
+<text x="750.0" y="854" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">a separate token for each API</text>
+<line x1="450" y1="867" x2="1047" y2="867" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+</svg>

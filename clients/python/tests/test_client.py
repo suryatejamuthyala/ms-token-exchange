@@ -142,6 +142,35 @@ def test_an_empty_subject_token_is_refused(server):
         exchange(client(server), subject="")
 
 
+def test_request_consent(server):
+    reply = {"consent_id": "c1", "consent_uri": "https://a/consent/c1", "expires_in": 600}
+    server.reply = (200, json.dumps(reply), {})
+    consent = client(server).request_consent(
+        login_hint="alice", purpose="Briefing", scope="a b", audience="x y", days=7
+    )
+    assert (consent.consent_id, consent.uri, consent.expires_in) == tuple(reply.values())
+    path, form = server.requests[0]
+    assert path == "/oauth2/consent_request"
+    assert form["client_assertion"] == f"svid:{server.url}"
+    assert {k: form[k] for k in ("login_hint", "purpose", "scope", "audience", "days")} == {
+        "login_hint": "alice",
+        "purpose": "Briefing",
+        "scope": "a b",
+        "audience": "x y",
+        "days": "7",
+    }
+
+
+def test_consent_tokens_are_never_cached(server):
+    c = client(server)
+    tokens = [c.exchange_consent("c1", audience="x", scope="a") for _ in range(2)]
+    assert tokens == ["token-1", "token-2"]
+    form = server.requests[0][1]
+    assert form["subject_token"] == "c1"
+    assert form["subject_token_type"] == "urn:x-token-exchange:token-type:consent"
+    assert form["actor_token"] == f"svid:{server.url}"
+
+
 def test_file_svid_is_read_every_time(tmp_path):
     path = tmp_path / "svid.jwt"
     source = file_svid(path)

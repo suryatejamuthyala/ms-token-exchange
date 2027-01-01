@@ -9,7 +9,7 @@ defmodule TokenExchange.Tokens do
       whole family).
   """
 
-  alias TokenExchange.{Config, Crypto, Keys, Scope, Store}
+  alias TokenExchange.{Config, Consents, Crypto, Keys, Scope, Store}
 
   @type claims :: %{optional(String.t()) => term()}
 
@@ -174,7 +174,8 @@ defmodule TokenExchange.Tokens do
          {:ok, claims} <- verify_signature(token, keys),
          :ok <- check_times(claims),
          :ok <- check_audience(claims, Keyword.get(opts, :audience)),
-         :ok <- check_revoked(claims) do
+         :ok <- check_revoked(claims),
+         :ok <- check_consent(claims) do
       {:ok, claims}
     end
   end
@@ -275,6 +276,15 @@ defmodule TokenExchange.Tokens do
   end
 
   defp check_revoked(_), do: :ok
+
+  # Revoking a consent also ends the tokens that were issued from it.
+  defp check_consent(%{"consent_id" => id} = claims) do
+    if not local?(claims) or Consents.active?(id),
+      do: :ok,
+      else: {:error, "the user's consent has ended"}
+  end
+
+  defp check_consent(_), do: :ok
 
   # ---------------------------------------------------------------------------
 

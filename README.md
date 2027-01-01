@@ -36,6 +36,7 @@ easy to read.
    - [JWT bearer & On-Behalf-Of](#7-jwt-bearer-rfc-7523--on-behalf-of)
    - [Introspection, revocation, userinfo](#8-introspection-revocation-userinfo)
    - [SPIFFE workload identity](#9-spiffe-workload-identity)
+   - [Standing consent for scheduled agents](#10-standing-consent-for-scheduled-agents)
 8. [Token format](#token-format)
 9. [Configuration](#configuration)
 10. [Testing](#testing)
@@ -71,6 +72,7 @@ easy to read.
 | Authorization response `iss` | RFC 9207 | added to every redirect |
 | Client auth | RFC 6749 §2.3 | `client_secret_basic`, `client_secret_post`, `none` |
 | SPIFFE client auth (JWT-SVID) | [draft-ietf-oauth-spiffe-client-auth](https://datatracker.ietf.org/doc/draft-ietf-oauth-spiffe-client-auth/) | `spiffe_jwt` |
+| Standing consent for unattended agents | RFC 8693 with a custom token type | `/oauth2/consent_request`, `/consents` |
 | Trusted external issuers | — | Accepts tokens from other IdPs as subject, actor or assertion |
 
 Security behaviour that's built in:
@@ -136,6 +138,7 @@ Security behaviour that's built in:
 │       ├── users.ex            # demo user directory
 │       ├── client_auth.ex      # client_secret_basic / post / spiffe_jwt / none
 │       ├── spiffe/             # SPIFFE IDs, trust bundles, JWT-SVID validation
+│       ├── consents.ex         # standing consents, kept in a file
 │       ├── pkce.ex             # RFC 7636
 │       ├── scope.ex            # scope parsing / down-scoping
 │       ├── tokens.ex           # JWT issue + verify, refresh tokens
@@ -146,7 +149,7 @@ Security behaviour that's built in:
 │       ├── grants.ex           # grant dispatcher
 │       ├── grants/             # one module per grant type
 │       └── web/                # router, authorize endpoint, HTML views
-├── test/                       # ExUnit suites (122 tests)
+├── test/                       # ExUnit suites (144 tests)
 ├── clients/python/             # Python client for agents (Strands, AgentCore)
 ├── scripts/
 │   ├── demo.sh                 # curl walkthrough of every flow
@@ -285,6 +288,9 @@ These are defined in `config/config.exs`. Replace them for any real use (see
 | POST | `/oauth2/token` | Token endpoint for **all** grant types |
 | POST | `/oauth2/device_authorization` | Starts the device flow |
 | GET/POST | `/device` | Page where the user enters the device code |
+| POST | `/oauth2/consent_request` | An agent asks for standing consent (client auth required) |
+| GET/POST | `/consent/:id` | Page where the user allows or denies it |
+| GET/POST | `/consents` | Page where users see and remove their agents' access |
 | POST | `/oauth2/introspect` | Token introspection (client auth required) |
 | POST | `/oauth2/revoke` | Token revocation (client auth required) |
 | GET/POST | `/userinfo` | OIDC userinfo (Bearer token with the `openid` scope) |
@@ -580,6 +586,91 @@ Limits to know about:
 - Only JWT-SVIDs are supported. X.509-SVIDs need mutual TLS, which this server doesn't terminate.
 - JWT-SVIDs are bearer tokens and can be replayed until they expire. Keep their TTL short and use TLS.
 
+### 10. Standing consent for scheduled agents
+
+Some agents work while the user is away: a briefing every morning, or a daily
+portfolio check. There is no user token to exchange at that moment. With a
+standing consent the user approves the job once, and the agent can then get
+short-lived tokens for it until the consent ends.
+
+![Standing consent: the agent asks for consent, the user signs in and allows it once, and every morning the agent exchanges the consent ID and its JWT-SVID for a short token per API](docs/images/standing-consent.svg)
+
+**1. Allow the client to ask.** Only the scopes listed here can ever be used
+unattended, so leave out anything risky, such as trading:
+
+```json
+{
+  "client_id": "scheduled-agent",
+  "name": "Scheduled agent",
+  "spiffe_id": "spiffe://example.org/agents/scheduled",
+  "grant_types": ["urn:ietf:params:oauth:grant-type:token-exchange"],
+  "scopes": ["calendar.read", "mail.send.self"],
+  "scope_descriptions": {
+    "calendar.read": "Read your meetings",
+    "mail.send.self": "Send email to you, and nobody else"
+  },
+  "token_exchange": {
+    "allowed_audiences": ["calendar-api", "mail-api"],
+    "allow_delegation": true,
+    "require_own_actor": true,
+    "require_subject_audience": true,
+    "standing_consent": { "scopes": ["calendar.read", "mail.send.self"], "max_days": 90 }
+  }
+}
+```
+
+**2. Ask the user.** The agent authenticates and says what it wants:
+
+```bash
+ASSERT=urn:ietf:params:oauth:client-assertion-type:jwt-spiffe
+
+curl -s $BASE/oauth2/consent_request -d client_id=scheduled-agent \
+  -d client_assertion_type=$ASSERT --data-urlencode client_assertion="$SVID" \
+  -d login_hint=alice -d days=30 \
+  --data-urlencode purpose="Email you your meetings every morning" \
+  -d "scope=calendar.read mail.send.self" -d "audience=calendar-api mail-api" | jq
+# { "consent_id": "...", "consent_uri": "http://localhost:4000/consent/...", "expires_in": 600 }
+```
+
+Send `consent_uri` to the user. They have ten minutes to sign in and choose.
+Only the user named in `login_hint` can approve.
+
+**3. Work without the user.** The consent ID takes the place of the user's token:
+
+```bash
+curl -s $BASE/oauth2/token -d client_id=scheduled-agent \
+  -d client_assertion_type=$ASSERT --data-urlencode client_assertion="$SVID" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  --data-urlencode subject_token="$CONSENT_ID" \
+  -d subject_token_type=urn:x-token-exchange:token-type:consent \
+  --data-urlencode actor_token="$SVID" \
+  -d actor_token_type=urn:ietf:params:oauth:token-type:jwt \
+  -d audience=calendar-api -d scope=calendar.read | jq
+```
+
+The token names the user (`sub`), the agent (`act`) and the consent
+(`consent_id`), so an API can tell an unattended call from one where the user is
+present. Until the user decides, the answer is `authorization_pending`.
+
+**4. Let the user stop it.** On `/consents` users see each agent's purpose,
+permissions, end date and last use, and can remove access.
+
+What keeps it limited:
+
+- The consent ID is not a secret. It works only for the client that asked, after that client has logged in with its own identity.
+- Scopes, audiences and the end date are fixed when the user approves. Using a consent never extends it. Removing a scope from the client's policy also removes it from existing consents.
+- Each token is for exactly one audience. There is no refresh token, and On-Behalf-Of refuses these tokens because it could widen them.
+- Revoking stops new tokens at once, and introspection reports issued ones as inactive. An API that only checks the signature accepts an issued token until it expires, 15 minutes at most by default.
+
+The token type `urn:x-token-exchange:token-type:consent` and the consent
+endpoints are specific to this server. RFC 8693 allows other token types, but no
+standard covers this exact flow. Consents live on a single node, like the rest of
+the state.
+
+[`clients/python/examples/agentcore_scheduled`](clients/python/examples/agentcore_scheduled)
+is a complete agent for Amazon Bedrock AgentCore with two jobs: a morning briefing
+and a portfolio check.
+
 ---
 
 ## Token format
@@ -625,6 +716,7 @@ Refresh tokens are opaque 256-bit random strings stored on the server.
 | `DEVICE_CODE_TTL` | `600` | Seconds |
 | `CLIENTS_CONFIG_PATH` | — | JSON file that **replaces** the demo clients |
 | `TRUSTED_ISSUERS_PATH` | — | JSON file listing external issuers and their JWKS |
+| `CONSENT_STORE_PATH` | — | File that keeps [standing consents](#10-standing-consent-for-scheduled-agents) across restarts. Without it they are kept in memory only. |
 | `SPIFFE_TRUST_DOMAINS_PATH` | — | JSON file listing [SPIFFE trust domains](#9-spiffe-workload-identity) and their bundles |
 
 Other settings live in `config/config.exs`: `id_token_ttl`, `device_poll_interval`,
@@ -700,6 +792,7 @@ opened. `config/test.exs` sets `server: false`. The suite covers:
 | `introspection_test.exs` | Introspection, revocation (access and refresh family), userinfo |
 | `discovery_test.exs` | Metadata, JWKS, CORS |
 | `store_test.exs` | Expiry sweep, family revocation |
+| `consent_test.exs` | Standing consent: request limits, the user's decision, use, onward exchange, revocation, restart |
 | `spiffe_test.exs` | JWT-SVID client auth, trust-domain isolation, wildcards, SVIDs in token exchange, binding tokens to the client, bundle rotation |
 
 To test against a running server, use `./scripts/demo.sh [base_url]`.
@@ -838,6 +931,7 @@ public `https://` URL.
 - [ ] Set `SIGNING_KEY_PATH` to a key held in a secret store. Never rely on the ephemeral key.
 - [ ] Set `ISSUER` to the public HTTPS URL, and serve only over TLS.
 - [ ] Replace the demo clients (`CLIENTS_CONFIG_PATH`) and use long random secrets.
+- [ ] Set `CONSENT_STORE_PATH` to a file on a persistent, private volume if you use standing consent.
 - [ ] Turn on `require_own_actor` and `require_subject_audience` for clients that use token exchange.
 - [ ] Replace `TokenExchange.Users` with your real identity store (see below).
 - [ ] Set `pkce_methods: ["S256"]` and remove the `password` grant unless you need it.

@@ -28,6 +28,9 @@ config :token_exchange,
   # Each entry: %{trust_domain: "example.org", bundle_endpoint: "https://..."},
   # or bundle_path: "/path/to/bundle.json", or bundle: %{"keys" => [...]}
   spiffe_trust_domains: [],
+  # File that keeps standing consents across restarts. When nil they are kept in
+  # memory only (fine for local dev, NOT for production).
+  consent_store_path: nil,
   # Origins allowed to call the JSON endpoints from a browser ("*" = any).
   cors_origins: ["*"]
 

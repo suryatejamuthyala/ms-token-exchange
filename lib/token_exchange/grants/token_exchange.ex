@@ -37,6 +37,14 @@ defmodule TokenExchange.Grants.TokenExchange do
       JWT-SVID is always addressed to this server, so as a subject it must be the
       client's own.
 
+  ## Standing consent
+
+  With `subject_token_type` `urn:x-token-exchange:token-type:consent`, the
+  `subject_token` is the ID of a consent that the user approved earlier (see
+  `TokenExchange.Consents`), so the agent can work while the user is away. The
+  client must send its own actor token. Audience and scope stay within what the
+  user approved, and the token carries a `consent_id` claim.
+
   Subject/actor tokens may be issued by this server or by any configured
   trusted issuer. With type `...:jwt` they may also be SPIFFE JWT-SVIDs from a
   configured trust domain, so a workload can act with its SPIFFE identity.
@@ -44,12 +52,15 @@ defmodule TokenExchange.Grants.TokenExchange do
 
   @behaviour TokenExchange.Grants.Grant
 
-  alias TokenExchange.{OAuthError, Scope, Spiffe, Tokens}
+  alias TokenExchange.{Config, Consents, OAuthError, Scope, Spiffe, Tokens}
 
   @prefix "urn:ietf:params:oauth:token-type:"
   @access_token @prefix <> "access_token"
   @jwt @prefix <> "jwt"
   @id_token @prefix <> "id_token"
+
+  # Not registered with IANA: RFC 8693 §3 allows other URIs for other token types.
+  @consent "urn:x-token-exchange:token-type:consent"
 
   @supported_subject_types [@access_token, @jwt, @id_token]
   @supported_requested_types [@access_token, @jwt]
@@ -60,6 +71,9 @@ defmodule TokenExchange.Grants.TokenExchange do
   def grant_type, do: "urn:ietf:params:oauth:grant-type:token-exchange"
 
   @impl true
+  def handle(%{"subject_token_type" => @consent} = params, client),
+    do: from_consent(params, client)
+
   def handle(params, client) do
     policy = client.token_exchange
 
@@ -81,12 +95,74 @@ defmodule TokenExchange.Grants.TokenExchange do
         extra: carry_over_claims(subject)
       }
 
-      response = Tokens.token_response(attrs)
+      {:ok, respond(attrs, requested_type)}
+    end
+  end
 
-      {:ok,
-       response
-       |> Map.put("issued_token_type", requested_type)
-       |> Map.put("token_type", if(requested_type == @access_token, do: "Bearer", else: "N_A"))}
+  defp respond(attrs, requested_type) do
+    attrs
+    |> Tokens.token_response()
+    |> Map.put("issued_token_type", requested_type)
+    |> Map.put("token_type", if(requested_type == @access_token, do: "Bearer", else: "N_A"))
+  end
+
+  # -- standing consent ------------------------------------------------------
+
+  defp from_consent(params, client) do
+    policy = client.token_exchange
+
+    with {:ok, consent} <- Consents.fetch_for(params["subject_token"], client),
+         :ok <- check_user(consent),
+         {:ok, actor} <- validate_token(params, "actor_token", required: true),
+         {:ok, requested_type} <- requested_type(params["requested_token_type"]),
+         :ok <- check_mode(policy, actor),
+         # Always, whatever the client's policy says.
+         :ok <- check_own_actor(%{require_own_actor: true}, actor, client),
+         {:ok, aud} <- consent_audience(params, policy, consent),
+         {:ok, scopes} <- consent_scope(params["scope"], consent, client) do
+      Consents.touch(consent.id)
+
+      attrs = %{
+        sub: consent.sub,
+        client_id: client.client_id,
+        scopes: scopes,
+        aud: aud,
+        act: build_act(%{}, actor, client),
+        ttl: min(Config.access_token_ttl(), consent.expires_at - TokenExchange.Store.now()),
+        extra: %{"consent_id" => consent.id}
+      }
+
+      {:ok, respond(attrs, requested_type)}
+    end
+  end
+
+  defp check_user(consent) do
+    if Consents.user_exists?(consent),
+      do: :ok,
+      else: {:error, OAuthError.invalid_grant("user no longer exists")}
+  end
+
+  # One audience per token, so that one API can't use the token at another.
+  defp consent_audience(params, policy, consent) do
+    requested = List.wrap(params["audience"]) ++ List.wrap(params["resource"])
+    allowed = Map.get(policy, :allowed_audiences)
+
+    case requested do
+      [aud] ->
+        if aud in consent.aud and (is_nil(allowed) or aud in allowed),
+          do: {:ok, aud},
+          else:
+            {:error, OAuthError.invalid_target("the user's consent does not cover this audience")}
+
+      _ ->
+        {:error, OAuthError.invalid_target("exactly one audience is required")}
+    end
+  end
+
+  defp consent_scope(requested, consent, client) do
+    case Enum.filter(consent.scopes, &(&1 in client.scopes)) do
+      [] -> {:error, OAuthError.invalid_scope("the consent has no scopes left for this client")}
+      ceiling -> Scope.resolve(requested, ceiling, ceiling)
     end
   end
 
@@ -229,7 +305,12 @@ defmodule TokenExchange.Grants.TokenExchange do
         scopes -> Enum.filter(scopes, &(&1 in client.scopes))
       end
 
-    Scope.resolve(requested, ceiling, ceiling)
+    # An empty scope would read as "no limit" in the next exchange.
+    if ceiling == [] and Map.has_key?(subject, "consent_id"),
+      do:
+        {:error,
+         OAuthError.invalid_scope("the user's consent covers none of this client's scopes")},
+      else: Scope.resolve(requested, ceiling, ceiling)
   end
 
   # Actor chain: the current actor goes on top; any prior act nests inside.
@@ -249,7 +330,9 @@ defmodule TokenExchange.Grants.TokenExchange do
     subject
     |> Map.take(["email", "name", "preferred_username", "tid", "oid"])
     |> then(fn claims ->
-      if Tokens.local?(subject), do: claims, else: Map.put(claims, "subject_iss", subject["iss"])
+      if Tokens.local?(subject),
+        do: Map.merge(claims, Map.take(subject, ["consent_id"])),
+        else: Map.put(claims, "subject_iss", subject["iss"])
     end)
   end
 end
