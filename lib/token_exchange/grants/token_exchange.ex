@@ -24,6 +24,19 @@ defmodule TokenExchange.Grants.TokenExchange do
       subject token carries a `may_act` claim the actor must match it.
       Requires `token_exchange.allow_delegation`.
 
+  ## Binding tokens to the client
+
+  Two optional checks in the client's `token_exchange` policy, both off by default:
+
+    * `require_own_actor` – the actor token must identify the authenticated
+      client: its own JWT-SVID (the same workload that logged in), or an access
+      token it got for itself with `client_credentials`. Without this, a client
+      holding another party's token can name that party as the actor.
+    * `require_subject_audience` – the subject token's `aud` must include the
+      client's `client_id`, which proves that the token was meant for it. A
+      JWT-SVID is always addressed to this server, so as a subject it must be the
+      client's own.
+
   Subject/actor tokens may be issued by this server or by any configured
   trusted issuer. With type `...:jwt` they may also be SPIFFE JWT-SVIDs from a
   configured trust domain, so a workload can act with its SPIFFE identity.
@@ -54,6 +67,8 @@ defmodule TokenExchange.Grants.TokenExchange do
          {:ok, actor} <- validate_token(params, "actor_token", required: false),
          {:ok, requested_type} <- requested_type(params["requested_token_type"]),
          :ok <- check_mode(policy, actor),
+         :ok <- check_own_actor(policy, actor, client),
+         :ok <- check_subject_audience(policy, subject, client),
          :ok <- check_may_act(subject, actor),
          {:ok, aud} <- resolve_audience(params, policy, client),
          {:ok, scopes} <- resolve_scope(params["scope"], subject, client) do
@@ -128,6 +143,50 @@ defmodule TokenExchange.Grants.TokenExchange do
       do: :ok,
       else: {:error, OAuthError.unauthorized_client("client may not perform delegation")}
   end
+
+  defp check_own_actor(%{require_own_actor: true}, actor, client) when is_map(actor) do
+    if own_token?(actor, client),
+      do: :ok,
+      else:
+        {:error,
+         OAuthError.invalid_grant("actor_token does not belong to the authenticated client")}
+  end
+
+  defp check_own_actor(_policy, _actor, _client), do: :ok
+
+  defp check_subject_audience(%{require_subject_audience: true}, subject, client) do
+    meant_for_client? =
+      if svid?(subject),
+        do: own_token?(subject, client),
+        else: client.client_id in List.wrap(subject["aud"])
+
+    if meant_for_client?,
+      do: :ok,
+      else: {:error, OAuthError.invalid_grant("subject_token was not issued for this client")}
+  end
+
+  defp check_subject_audience(_policy, _subject, _client), do: :ok
+
+  defp own_token?(claims, client) do
+    cond do
+      svid?(claims) ->
+        own_spiffe_id?(claims["sub"], client)
+
+      # `sub` equals `client_id` only when a client got the token for itself.
+      Tokens.local?(claims) ->
+        claims["sub"] == client.client_id and claims["client_id"] == client.client_id
+
+      true ->
+        false
+    end
+  end
+
+  defp own_spiffe_id?(id, %{authenticated_spiffe_id: authenticated}), do: id == authenticated
+  defp own_spiffe_id?(_id, %{spiffe_id: nil}), do: false
+  defp own_spiffe_id?(id, %{spiffe_id: pattern}), do: Spiffe.ID.matches?(pattern, id)
+
+  # JwtSvid.verify/1 sets `iss` to the trust domain that it verified.
+  defp svid?(claims), do: Spiffe.ID.spiffe?(claims["iss"])
 
   # RFC 8693 §4.4: may_act lists the parties authorised to act for the subject.
   defp check_may_act(_subject, nil), do: :ok

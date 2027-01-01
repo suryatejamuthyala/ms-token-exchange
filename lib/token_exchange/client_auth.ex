@@ -38,8 +38,9 @@ defmodule TokenExchange.ClientAuth do
          {:ok, svid} <- verify_svid(params["client_assertion"]),
          # Without a client_id, the SPIFFE ID itself is the client identifier.
          {:ok, client} <- fetch(params["client_id"] || svid["sub"]) do
+      # The exact workload is kept, because a wildcard spiffe_id covers several.
       if client.spiffe_id && Spiffe.ID.matches?(client.spiffe_id, svid["sub"]),
-        do: {:ok, client},
+        do: {:ok, Map.put(client, :authenticated_spiffe_id, svid["sub"])},
         else: {:error, OAuthError.invalid_client("SPIFFE ID is not authorized for this client")}
     end
   end

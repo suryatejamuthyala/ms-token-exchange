@@ -24,7 +24,7 @@ token = tokens.exchange(user_token, audience="orders-api", scope="orders.read")
 ```
 
 - The first argument must be the server's `ISSUER`.
-- `orders-agent` is a client registered on the server with a `spiffe_id`, the token-exchange grant and `allow_delegation: true`.
+- `orders-agent` is a client registered on the server with a `spiffe_id`, the token-exchange grant and `allow_delegation: true`. Turn on `require_own_actor` and `require_subject_audience` too; this client meets both as long as the user's token was requested for `orders-agent`.
 - A refusal raises `TokenExchangeError`. Its `error` holds the OAuth code, such as `invalid_scope`.
 - Create one client per agent and share it. It is thread-safe.
 
