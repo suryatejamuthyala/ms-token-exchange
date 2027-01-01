@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 795" width="1200" height="795" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif">
+<title>Token exchange (RFC 8693)</title>
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0L10,4L0,8z" fill="#52606d"/></marker></defs>
+<rect width="1200" height="795" rx="14" fill="#ffffff"/>
+<line x1="150" y1="106" x2="150" y2="751" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="450" y1="106" x2="450" y2="751" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="750" y1="106" x2="750" y2="751" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="1050" y1="106" x2="1050" y2="751" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="15" y="26" width="270" height="80" rx="12" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="2.5"/>
+<text x="150" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">User or SPA</text>
+<text x="150" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">the caller</text>
+<rect x="315" y="26" width="270" height="80" rx="12" fill="#e6f4f1" stroke="#2c7a7b" stroke-width="2.5"/>
+<text x="450" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">service-client</text>
+<text x="450" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">API A</text>
+<rect x="615" y="26" width="270" height="80" rx="12" fill="#fff7e6" stroke="#c27803" stroke-width="2.5"/>
+<text x="750" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">ms-token-exchange</text>
+<text x="750" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">authorization server</text>
+<rect x="915" y="26" width="270" height="80" rx="12" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="2.5"/>
+<text x="1050" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">downstream-api</text>
+<text x="1050" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">API B</text>
+<rect x="179.5" y="157" width="241" height="55" fill="#ffffff"/>
+<circle cx="219.0" cy="174" r="15" fill="#1f2933"/>
+<text x="219.0" y="180" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">1</text>
+<text x="300.0" y="181" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Call API A</text>
+<text x="300.0" y="207" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">user access token</text>
+<line x1="150" y1="220" x2="447" y2="220" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="456.0" y="247" width="288" height="105" fill="#ffffff"/>
+<circle cx="476.6" cy="264" r="15" fill="#1f2933"/>
+<text x="476.6" y="270" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">2</text>
+<text x="600.0" y="271" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">POST /oauth2/token</text>
+<text x="600.0" y="297" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">subject_token = user token</text>
+<text x="600.0" y="322" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">actor_token = own token *</text>
+<text x="600.0" y="347" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">audience, scope</text>
+<line x1="450" y1="360" x2="747" y2="360" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="470.0" y="382" width="560" height="114" rx="10" fill="#fff7e6" stroke="#c27803" stroke-width="2"/>
+<circle cx="500.0" cy="410" r="15" fill="#1f2933"/>
+<text x="500.0" y="416" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">3</text>
+<text x="528.0" y="417" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="start">Check the tokens and the client's policy</text>
+<text x="528.0" y="446" font-size="18" fill="#52606d" font-weight="normal" text-anchor="start">allowed audience, scope, and impersonation</text>
+<text x="528.0" y="471" font-size="18" fill="#52606d" font-weight="normal" text-anchor="start">or delegation</text>
+<rect x="456.0" y="523" width="288" height="80" fill="#ffffff"/>
+<circle cx="524.3" cy="540" r="15" fill="#1f2933"/>
+<text x="524.3" y="546" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">4</text>
+<text x="600.0" y="547" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">New token</text>
+<text x="600.0" y="573" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">sub = user, aud = API B</text>
+<text x="600.0" y="598" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">act.sub = service-client *</text>
+<line x1="750" y1="611" x2="453" y2="611" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<rect x="620.5" y="648" width="259" height="55" fill="#ffffff"/>
+<circle cx="669.0" cy="665" r="15" fill="#1f2933"/>
+<text x="669.0" y="671" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">5</text>
+<text x="750.0" y="672" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Call API B</text>
+<text x="750.0" y="698" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">the exchanged token</text>
+<line x1="450" y1="711" x2="1047" y2="711" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="600.0" y="781" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">* With delegation only. Impersonation sends no actor token, and the new token has no act claim.</text>
+</svg>
