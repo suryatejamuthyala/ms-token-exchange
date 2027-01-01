@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif">
+<title>Authorization code flow with PKCE</title>
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0L10,4L0,8z" fill="#52606d"/></marker></defs>
+<rect width="1200" height="900" rx="14" fill="#ffffff"/>
+<line x1="230" y1="104" x2="230" y2="860" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="970" y1="104" x2="970" y2="860" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="60" y="28" width="340" height="76" rx="12" fill="#e6f4f1" stroke="#2c7a7b" stroke-width="2.5"/>
+<text x="230" y="62" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">App</text>
+<text x="230" y="88" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">SPA or native app</text>
+<rect x="800" y="28" width="340" height="76" rx="12" fill="#fff7e6" stroke="#c27803" stroke-width="2.5"/>
+<text x="970" y="62" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">ms-token-exchange</text>
+<text x="970" y="88" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">authorization server</text>
+<rect x="60" y="130" width="560" height="84" rx="10" fill="#e6f4f1" stroke="#2c7a7b" stroke-width="2"/>
+<circle cx="88" cy="156" r="14" fill="#1f2933"/>
+<text x="88" y="162" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">1</text>
+<text x="114" y="163" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="start">Create a secret verifier and its challenge</text>
+<text x="114" y="193" font-size="16" fill="#52606d" font-weight="normal" text-anchor="start">challenge = base64url(sha256(verifier))</text>
+<circle cx="266" cy="264" r="14" fill="#1f2933"/>
+<text x="266" y="270" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">2</text>
+<text x="610.0" y="268" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="middle">GET /oauth2/authorize</text>
+<text x="610.0" y="291" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">client_id, redirect_uri, scope, state, code_challenge, S256</text>
+<line x1="230" y1="300" x2="967" y2="300" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<circle cx="266" cy="359" r="14" fill="#1f2933"/>
+<text x="266" y="365" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">3</text>
+<text x="610.0" y="363" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="middle">Login and consent page</text>
+<text x="610.0" y="386" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">the user signs in and approves</text>
+<line x1="970" y1="395" x2="233" y2="395" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<circle cx="266" cy="454" r="14" fill="#1f2933"/>
+<text x="266" y="460" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">4</text>
+<text x="610.0" y="458" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="middle">POST /oauth2/authorize</text>
+<text x="610.0" y="481" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">username, password, action=approve</text>
+<line x1="230" y1="490" x2="967" y2="490" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<circle cx="266" cy="549" r="14" fill="#1f2933"/>
+<text x="266" y="555" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">5</text>
+<text x="610.0" y="553" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="middle">302 redirect to redirect_uri</text>
+<text x="610.0" y="576" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">code, state, iss</text>
+<line x1="970" y1="585" x2="233" y2="585" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<circle cx="266" cy="644" r="14" fill="#1f2933"/>
+<text x="266" y="650" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">6</text>
+<text x="610.0" y="648" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="middle">POST /oauth2/token</text>
+<text x="610.0" y="671" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">code, redirect_uri, client_id, code_verifier</text>
+<line x1="230" y1="680" x2="967" y2="680" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="620" y="704" width="520" height="52" rx="10" fill="#fff7e6" stroke="#c27803" stroke-width="2"/>
+<circle cx="648" cy="730" r="14" fill="#1f2933"/>
+<text x="648" y="736" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">7</text>
+<text x="674" y="736" font-size="17" fill="#1f2933" font-weight="normal" text-anchor="start">Check that sha256(code_verifier) matches the challenge</text>
+<circle cx="266" cy="794" r="14" fill="#1f2933"/>
+<text x="266" y="800" font-size="16" fill="#ffffff" font-weight="bold" text-anchor="middle">8</text>
+<text x="610.0" y="798" font-size="19" fill="#1f2933" font-weight="bold" text-anchor="middle">Tokens</text>
+<text x="610.0" y="821" font-size="16" fill="#52606d" font-weight="normal" text-anchor="middle">access_token, id_token, refresh_token</text>
+<line x1="970" y1="830" x2="233" y2="830" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+</svg>

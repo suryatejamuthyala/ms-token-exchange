@@ -8,3 +8,4 @@ test
 priv/keys/*.pem
 *.md
 clients
+docs

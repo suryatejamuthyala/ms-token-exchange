@@ -300,18 +300,7 @@ All examples assume `BASE=http://localhost:4000`.
 
 ### 1. Authorization code + PKCE
 
-```mermaid
-sequenceDiagram
-  participant App as SPA / native app
-  participant AS as ms-token-exchange
-  App->>App: verifier = random(43..128), challenge = b64url(sha256(verifier))
-  App->>AS: GET /oauth2/authorize?response_type=code&client_id&redirect_uri&scope&state&code_challenge&code_challenge_method=S256
-  AS->>App: login + consent page
-  App->>AS: POST /oauth2/authorize (username, password, action=approve)
-  AS-->>App: 302 redirect_uri?code=...&state=...&iss=...
-  App->>AS: POST /oauth2/token grant_type=authorization_code, code, redirect_uri, client_id, code_verifier
-  AS-->>App: access_token, id_token, refresh_token
-```
+![Authorization code flow with PKCE: the app creates a verifier and challenge, sends the user to /oauth2/authorize, receives a code by redirect, and swaps the code and verifier for tokens at /oauth2/token](docs/images/authorization-code-pkce.svg)
 
 Generate a PKCE pair:
 
