@@ -16,7 +16,13 @@ dependencies = ["requests>=2.31"]
 # The first release checked to support TokenType=JWT_SVID.
 aws = ["boto3>=1.45.11"]
 strands = ["strands-agents>=1.72"]
-dev = ["pytest>=8", "ruff>=0.6", "boto3>=1.45.11", "strands-agents>=1.72"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "boto3>=1.45.11",
+    "strands-agents>=1.72",
+    "bedrock-agentcore>=1.30",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ms_token_exchange"]

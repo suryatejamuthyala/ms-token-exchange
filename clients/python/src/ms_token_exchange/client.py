@@ -3,6 +3,7 @@
 import hashlib
 import threading
 import time
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import requests
@@ -10,6 +11,8 @@ import requests
 from .svid import SvidSource
 
 _OAUTH = "urn:ietf:params:oauth"
+_ACCESS_TOKEN = f"{_OAUTH}:token-type:access_token"
+_CONSENT = "urn:x-token-exchange:token-type:consent"
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -24,6 +27,15 @@ class TokenExchangeError(Exception):
         super().__init__(message)
         self.error = error
         self.status = status
+
+
+@dataclass(frozen=True)
+class ConsentRequest:
+    """A consent that the user still has to approve at ``uri``."""
+
+    consent_id: str
+    uri: str
+    expires_in: int
 
 
 class TokenExchangeClient:
@@ -78,25 +90,59 @@ class TokenExchangeClient:
         self._store(key, token, requested_at + expires_in - self._margin)
         return token
 
-    def _request(self, subject_token: str, audience: str, scope: str) -> tuple[str, float]:
+    def request_consent(
+        self, *, login_hint: str, purpose: str, scope: str, audience: str, days: int | None = None
+    ) -> ConsentRequest:
+        """Asks for permission to work for a user while they are away.
+
+        Send the returned ``uri`` to the user, who can approve it for the next
+        ten minutes. ``login_hint`` is their username, and nobody else can approve.
+        ``audience`` may name several APIs, separated by spaces.
+        """
+        data = {"login_hint": login_hint, "purpose": purpose, "scope": scope, "audience": audience}
+        if days is not None:
+            data["days"] = str(days)
+
         svid = self._svid_source(self.auth_server)
+        body = self._post("/oauth2/consent_request", svid, data, expect="consent_id")
+        return ConsentRequest(body["consent_id"], body["consent_uri"], body["expires_in"])
+
+    def exchange_consent(self, consent_id: str, *, audience: str, scope: str) -> str:
+        """Returns a token for one API, based on a consent that the user approved.
+
+        Never cached, so that a revoked consent stops the next run. Raises
+        ``TokenExchangeError`` with ``error`` set to ``authorization_pending``,
+        ``access_denied``, or ``invalid_grant`` once the consent has ended.
+        """
+        return self._request(consent_id, audience, scope, token_type=_CONSENT)[0]
+
+    def _request(
+        self, subject_token: str, audience: str, scope: str, token_type: str = _ACCESS_TOKEN
+    ) -> tuple[str, float]:
+        svid = self._svid_source(self.auth_server)
+        data = {
+            "grant_type": f"{_OAUTH}:grant-type:token-exchange",
+            "subject_token": subject_token,
+            "subject_token_type": token_type,
+            # The SVID that logs the agent in also names it as the one acting.
+            "actor_token": svid,
+            "actor_token_type": f"{_OAUTH}:token-type:jwt",
+            "audience": audience,
+            "scope": scope,
+        }
+        body = self._post("/oauth2/token", svid, data, expect="access_token")
+        return body["access_token"], float(body.get("expires_in", 0))
+
+    def _post(self, path: str, svid: str, data: dict[str, str], *, expect: str) -> dict:
+        login = {
+            "client_id": self.client_id,
+            "client_assertion_type": f"{_OAUTH}:client-assertion-type:jwt-spiffe",
+            "client_assertion": svid,
+        }
         try:
             response = requests.post(
-                f"{self.auth_server}/oauth2/token",
-                data={
-                    "grant_type": f"{_OAUTH}:grant-type:token-exchange",
-                    # The SVID logs the agent in ...
-                    "client_id": self.client_id,
-                    "client_assertion_type": f"{_OAUTH}:client-assertion-type:jwt-spiffe",
-                    "client_assertion": svid,
-                    "subject_token": subject_token,
-                    "subject_token_type": f"{_OAUTH}:token-type:access_token",
-                    # ... and names it as the one acting for the user.
-                    "actor_token": svid,
-                    "actor_token_type": f"{_OAUTH}:token-type:jwt",
-                    "audience": audience,
-                    "scope": scope,
-                },
+                self.auth_server + path,
+                data=login | data,
                 timeout=self._timeout,
                 # The body holds credentials, so never send it to another address.
                 allow_redirects=False,
@@ -111,13 +157,13 @@ class TokenExchangeClient:
         if not isinstance(body, dict):
             body = {}
 
-        if response.status_code != 200 or not body.get("access_token"):
+        if response.status_code != 200 or not body.get(expect):
             error = body.get("error")
             detail = body.get("error_description") or f"HTTP {response.status_code}"
             message = f"{error}: {detail}" if error else f"token exchange failed: {detail}"
             raise TokenExchangeError(message, error=error, status=response.status_code)
 
-        return body["access_token"], float(body.get("expires_in", 0))
+        return body
 
     def _store(self, key: tuple[str, str, str], token: str, good_until: float) -> None:
         now = time.monotonic()

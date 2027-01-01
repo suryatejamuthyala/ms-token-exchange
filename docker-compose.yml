@@ -9,8 +9,11 @@ services:
       ISSUER: "http://localhost:4000"
       # Persist the signing key across restarts (generate with ./scripts/gen_key.sh)
       # SIGNING_KEY_PATH: /keys/signing_key.pem
+      # Keep standing consents across restarts (needs a volume that uid 10001 can write)
+      # CONSENT_STORE_PATH: /data/consents.dets
       # CLIENTS_CONFIG_PATH: /config/clients.json
       # TRUSTED_ISSUERS_PATH: /config/trusted_issuers.json
     # volumes:
     #   - ./priv/keys:/keys:ro
+    #   - ./data:/data
     #   - ./config/examples:/config:ro

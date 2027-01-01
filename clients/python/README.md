@@ -43,6 +43,34 @@ token, audience and scope. If a user's token is revoked, a cached token keeps
 working until it expires. If you can't accept that, set `expiry_margin` to the
 server's `ACCESS_TOKEN_TTL` or more, which turns caching off.
 
+## Agents that run on a schedule
+
+When the user is away there is no user token to exchange. Ask for a
+[standing consent](../../README.md#10-standing-consent-for-scheduled-agents) once:
+
+```python
+consent = tokens.request_consent(
+    login_hint="alice",
+    purpose="Email you your meetings every morning",
+    scope="calendar.read mail.send.self",
+    audience="calendar-api mail-api",
+    days=30,
+)
+print(consent.uri)  # send this link to the user, and store consent.consent_id
+```
+
+Then, on every run:
+
+```python
+token = tokens.exchange_consent(consent_id, audience="calendar-api", scope="calendar.read")
+```
+
+These tokens are never cached. Once the user revokes the consent or it ends, this
+raises `TokenExchangeError` with `error` set to `invalid_grant`.
+
+[`examples/agentcore_scheduled`](examples/agentcore_scheduled) is a complete
+agent for AgentCore Runtime.
+
 ## Strands Agents
 
 Do the exchange inside the tool. Pass the user's token in `invocation_state`,

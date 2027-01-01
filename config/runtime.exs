@@ -25,6 +25,11 @@ for {env, key} <- [
   end
 end
 
+# File that keeps standing consents across restarts.
+if consent_path = System.get_env("CONSENT_STORE_PATH") do
+  config :token_exchange, consent_store_path: consent_path
+end
+
 # Optional JSON file that replaces the demo clients, e.g. mounted as a secret.
 if clients_path = System.get_env("CLIENTS_CONFIG_PATH") do
   clients =

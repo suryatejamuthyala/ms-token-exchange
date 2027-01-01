@@ -32,5 +32,29 @@
     "name": "Inventory service (authenticates with a SPIFFE JWT-SVID)",
     "grant_types": ["client_credentials"],
     "scopes": ["api.read"]
+  },
+  {
+    "client_id": "scheduled-agent",
+    "name": "Scheduled agent (works while the user is away)",
+    "spiffe_id": "spiffe://example.org/agents/scheduled",
+    "grant_types": ["urn:ietf:params:oauth:grant-type:token-exchange"],
+    "scopes": ["calendar.read", "todos.read", "portfolio.read", "mail.send.self"],
+    "scope_descriptions": {
+      "calendar.read": "Read your meetings",
+      "todos.read": "Read your to-do list",
+      "portfolio.read": "See your portfolio, without trading",
+      "mail.send.self": "Send email to you, and nobody else"
+    },
+    "token_exchange": {
+      "allowed_audiences": ["calendar-api", "portfolio-api", "mail-api"],
+      "allow_impersonation": false,
+      "allow_delegation": true,
+      "require_own_actor": true,
+      "require_subject_audience": true,
+      "standing_consent": {
+        "scopes": ["calendar.read", "todos.read", "portfolio.read", "mail.send.self"],
+        "max_days": 90
+      }
+    }
   }
 ]

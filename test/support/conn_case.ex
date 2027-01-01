@@ -13,6 +13,7 @@ defmodule TokenExchange.ConnCase do
 
   setup do
     TokenExchange.Store.reset!()
+    TokenExchange.Consents.reset!()
     :ok
   end
 

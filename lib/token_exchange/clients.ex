@@ -16,7 +16,9 @@ defmodule TokenExchange.Clients do
     * `:allowed_audiences` – optional allow-list for the `audience` parameter
     * `:token_exchange` – exchange policy: `:allowed_audiences` (list) and the booleans
       `:allow_impersonation`, `:allow_delegation`, `:require_own_actor` and
-      `:require_subject_audience`. See `TokenExchange.Grants.TokenExchange`.
+      `:require_subject_audience`. `:standing_consent` (`%{scopes: [...], max_days: n}`)
+      lets the client ask users for consent to act while they are away. See `TokenExchange.Grants.TokenExchange`.
+    * `:scope_descriptions` – plain-language text per scope for the consent page
   """
 
   alias TokenExchange.Spiffe
@@ -62,7 +64,11 @@ defmodule TokenExchange.Clients do
     |> Map.put_new(:scopes, [])
     |> Map.put_new(:allowed_audiences, nil)
     |> Map.update(:require_pkce, public, &(&1 || public))
+    |> Map.update(:scope_descriptions, %{}, fn texts ->
+      Map.new(texts || %{}, fn {scope, text} -> {to_string(scope), text} end)
+    end)
     |> Map.update(:token_exchange, %{}, &exchange_policy!(&1, client.client_id))
+    |> standing_consent!()
   end
 
   # A mistyped value must not silently leave a restriction off.
@@ -76,6 +82,32 @@ defmodule TokenExchange.Clients do
 
     policy
   end
+
+  @max_consent_days 365
+
+  defp standing_consent!(%{token_exchange: %{standing_consent: policy} = exchange} = client)
+       when policy != nil do
+    policy = Map.new(policy, fn {k, v} -> {to_atom(k), v} end)
+    scopes = policy[:scopes]
+    max_days = Map.get(policy, :max_days, 30)
+
+    problem =
+      cond do
+        client.public -> "needs a confidential client"
+        exchange[:allow_delegation] != true -> "needs token_exchange.allow_delegation"
+        not is_list(scopes) or scopes == [] -> "needs a list of scopes"
+        scopes -- client.scopes != [] -> "has scopes that the client does not have"
+        max_days not in 1..@max_consent_days -> "max_days must be 1 to #{@max_consent_days}"
+        true -> nil
+      end
+
+    if problem,
+      do: raise(ArgumentError, "client #{client.client_id}: standing_consent #{problem}")
+
+    put_in(client.token_exchange.standing_consent, %{scopes: scopes, max_days: max_days})
+  end
+
+  defp standing_consent!(client), do: client
 
   defp to_atom(k) when is_atom(k), do: k
   defp to_atom(k) when is_binary(k), do: String.to_atom(k)

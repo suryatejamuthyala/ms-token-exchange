@@ -15,6 +15,7 @@ defmodule TokenExchange.Config do
   def device_poll_interval, do: get(:device_poll_interval, 5)
   def pkce_methods, do: get(:pkce_methods, ["S256"])
   def trusted_issuers, do: get(:trusted_issuers, [])
+  def consent_store_path, do: get(:consent_store_path)
   def spiffe_trust_domains, do: get(:spiffe_trust_domains, [])
 
   def endpoint(path), do: issuer() <> path
