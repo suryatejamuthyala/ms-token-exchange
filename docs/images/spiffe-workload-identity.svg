@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 751" width="1200" height="751" font-family="Helvetica, Arial, 'DejaVu Sans', sans-serif">
+<title>SPIFFE workload identity</title>
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0L10,4L0,8z" fill="#52606d"/></marker></defs>
+<rect width="1200" height="751" rx="14" fill="#ffffff"/>
+<line x1="150" y1="106" x2="150" y2="727" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="450" y1="106" x2="450" y2="727" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="750" y1="106" x2="750" y2="727" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<line x1="1050" y1="106" x2="1050" y2="727" stroke="#9aa5b1" stroke-width="2" stroke-dasharray="6 6"/>
+<rect x="15" y="26" width="270" height="80" rx="12" fill="#e6f4f1" stroke="#2c7a7b" stroke-width="2.5"/>
+<text x="150" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">Workload</text>
+<text x="150" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">agent or service</text>
+<rect x="315" y="26" width="270" height="80" rx="12" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="2.5"/>
+<text x="450" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">SPIRE agent</text>
+<text x="450" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">issues identities</text>
+<rect x="615" y="26" width="270" height="80" rx="12" fill="#fff7e6" stroke="#c27803" stroke-width="2.5"/>
+<text x="750" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">ms-token-exchange</text>
+<text x="750" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">authorization server</text>
+<rect x="915" y="26" width="270" height="80" rx="12" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="2.5"/>
+<text x="1050" y="61" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="middle">Bundle endpoint</text>
+<text x="1050" y="89" font-size="17" fill="#52606d" font-weight="normal" text-anchor="middle">public SPIFFE keys</text>
+<rect x="761.5" y="157" width="277" height="55" fill="#ffffff"/>
+<circle cx="787.2" cy="174" r="15" fill="#1f2933"/>
+<text x="787.2" y="180" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">1</text>
+<text x="900.0" y="181" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">GET trust bundle</text>
+<text x="900.0" y="207" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">repeated periodically</text>
+<line x1="750" y1="220" x2="1047" y2="220" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="166.4" y="247" width="267.2" height="55" fill="#ffffff"/>
+<circle cx="187.2" cy="264" r="15" fill="#1f2933"/>
+<text x="187.2" y="270" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">2</text>
+<text x="300.0" y="271" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">Fetch a JWT-SVID</text>
+<text x="300.0" y="297" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">audience = ISSUER</text>
+<line x1="150" y1="310" x2="447" y2="310" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="188.5" y="337" width="223" height="55" fill="#ffffff"/>
+<circle cx="229.60000000000002" cy="354" r="15" fill="#1f2933"/>
+<text x="229.60000000000002" y="360" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">3</text>
+<text x="300.0" y="361" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">JWT-SVID</text>
+<text x="300.0" y="387" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">sub = SPIFFE ID</text>
+<line x1="450" y1="400" x2="153" y2="400" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+<rect x="284.5" y="432" width="331" height="55" fill="#ffffff"/>
+<circle cx="326.6" cy="449" r="15" fill="#1f2933"/>
+<text x="326.6" y="455" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">4</text>
+<text x="450.0" y="456" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">POST /oauth2/token</text>
+<text x="450.0" y="482" font-size="18" fill="#52606d" font-weight="normal" text-anchor="middle">client_assertion = JWT-SVID</text>
+<line x1="150" y1="495" x2="747" y2="495" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="470.0" y="517" width="560" height="114" rx="10" fill="#fff7e6" stroke="#c27803" stroke-width="2"/>
+<circle cx="500.0" cy="545" r="15" fill="#1f2933"/>
+<text x="500.0" y="551" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">5</text>
+<text x="528.0" y="552" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="start">Check the JWT-SVID</text>
+<text x="528.0" y="581" font-size="18" fill="#52606d" font-weight="normal" text-anchor="start">signature with the trust domain's keys, audience,</text>
+<text x="528.0" y="606" font-size="18" fill="#52606d" font-weight="normal" text-anchor="start">expiry, and the client's registered spiffe_id</text>
+<rect x="338.8" y="663" width="222.39999999999998" height="30" fill="#ffffff"/>
+<circle cx="358.4" cy="680" r="15" fill="#1f2933"/>
+<text x="358.4" y="686" font-size="17" fill="#ffffff" font-weight="bold" text-anchor="middle">6</text>
+<text x="450.0" y="687" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="middle">access_token</text>
+<line x1="750" y1="701" x2="153" y2="701" stroke="#52606d" stroke-width="2.5" marker-end="url(#a)" stroke-dasharray="8 6"/>
+</svg>

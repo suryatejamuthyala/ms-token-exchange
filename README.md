@@ -397,17 +397,7 @@ with or without the dash.
 A backend service trades a token it received for a new token aimed at
 another service.
 
-```mermaid
-sequenceDiagram
-  participant U as User / SPA
-  participant S as service-client (API A)
-  participant AS as ms-token-exchange
-  participant D as downstream-api (API B)
-  U->>S: call API A with user access token
-  S->>AS: token-exchange (subject_token=user AT [, actor_token=S's own AT], audience=downstream-api, scope)
-  AS-->>S: new token (sub=user, aud=downstream-api [, act.sub=service-client])
-  S->>D: call API B with the exchanged token
-```
+![Token exchange: API A receives the user's access token, sends it to /oauth2/token with an optional actor token, gets a new token for API B, and calls API B with it](docs/images/token-exchange.svg)
 
 **Impersonation** (no actor token). The new token looks like the user's own
 token, re-targeted at the new audience:
@@ -526,19 +516,7 @@ A workload that has a [SPIFFE](https://spiffe.io) identity (from SPIRE, for
 example) can authenticate with its **JWT-SVID** instead of a `client_secret`.
 There is then no long-lived secret to distribute or rotate.
 
-```mermaid
-sequenceDiagram
-  participant W as Workload
-  participant SP as SPIRE agent
-  participant AS as ms-token-exchange
-  participant B as SPIFFE bundle endpoint
-  AS->>B: GET trust bundle (periodically)
-  W->>SP: fetch JWT-SVID (audience = ISSUER)
-  SP-->>W: JWT-SVID (sub = spiffe://example.org/ns/prod/sa/orders)
-  W->>AS: POST /oauth2/token client_assertion=JWT-SVID
-  AS->>AS: check signature with example.org's keys, aud, exp, registered spiffe_id
-  AS-->>W: access_token
-```
+![SPIFFE workload identity: the server reads the trust bundle, the workload gets a JWT-SVID from the SPIRE agent and sends it to /oauth2/token, and the server checks it and returns an access token](docs/images/spiffe-workload-identity.svg)
 
 **1. Trust a domain.** Point `SPIFFE_TRUST_DOMAINS_PATH` at a JSON file:
 
